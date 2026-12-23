@@ -1,0 +1,4 @@
+Application iPhone (iOS). La version Samsung (Android) reste à faire : Android permet un vrai suivi du temps sans Raccourcis.
+
+[FAIT 2026-12-23] Fausses données supprimées. Temps réel par Raccourcis, page d'arrêt, sommeil, partenaire par code, blocage natif prêt pour un compte développeur payant.
+[À VÉRIFIER SUR IPHONE] Les deux automatisations, la page d'arrêt sous iOS 26, la lecture de Santé.
