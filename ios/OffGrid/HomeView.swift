@@ -6,7 +6,7 @@ struct HomeView: View {
     @State private var sheet: Panel?
 
     enum Panel: String, Identifiable {
-        case setup, partner, settings
+        case setup, partner, settings, night
         var id: String { rawValue }
     }
 
@@ -28,6 +28,7 @@ struct HomeView: View {
             case .setup: SetupView()
             case .partner: PartnerView()
             case .settings: SettingsView()
+            case .night: NightView()
             }
         }
         .fullScreenCover(isPresented: $store.showStop) { StopView() }
@@ -38,11 +39,19 @@ struct HomeView: View {
         }
     }
 
+    private var partner: String {
+        if store.incoming != nil { return "Demande 15 min" }
+        if let peer = store.peer { return "\(Clock.text(TimeInterval(peer.used * 60))) aujourd'hui" }
+        if store.pact != nil { return "En attente" }
+        if store.invite != nil { return "Invitation envoyée" }
+        return store.search == nil ? "Choisir" : "Recherche…"
+    }
+
     private func ground(now: Date) -> some View {
         VStack(spacing: 0) {
             if !store.log.hasMeasures {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Deux réglages dans Raccourcis suffisent pour mesurer tes applis.")
+                    Text("Un seul réglage, une seule fois. Ensuite OffGrid s'occupe de tout.")
                     Button("Commencer") { sheet = .setup }.buttonStyle(MainButton())
                 }
                 .padding(20)
@@ -54,11 +63,12 @@ struct HomeView: View {
             if let sleep = store.sleep {
                 Row(title: "Sommeil", value: Clock.text(sleep))
             } else {
-                Button { Task { await store.connectHealth() } } label: { Row(title: "Sommeil", value: "Lire dans Santé") }
+                Button { Task { if !(await store.connectHealth()) { sheet = .night } } } label: { Row(title: "Sommeil", value: "Ajouter") }
             }
-            Divider().padding(.leading, 20)
-            Button { sheet = .partner } label: {
-                Row(title: "Partenaire", value: store.partnerKey.isEmpty ? "Relier" : "Relié")
+            // Le partenaire vient après : d'abord mesurer, ensuite se faire aider.
+            if store.log.hasMeasures || store.pact != nil || store.search != nil || store.invite != nil {
+                Divider().padding(.leading, 20)
+                Button { sheet = .partner } label: { Row(title: "Partenaire", value: partner) }
             }
         }
         .buttonStyle(.plain)

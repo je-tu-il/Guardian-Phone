@@ -44,6 +44,9 @@ jobs:
 
       - name: 📦 Package into IPA
         run: |
+          # Signature locale : les outils d'installation qui savent garder Santé trouvent le droit dans l'app.
+          codesign --force --sign - --entitlements ios/OffGrid.entitlements build_output/Build/Products/Release-iphoneos/OffGrid.app
+          /usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes:0:CFBundleURLSchemes:0" build_output/Build/Products/Release-iphoneos/OffGrid.app/Info.plist
           mkdir -p Payload
           cp -r build_output/Build/Products/Release-iphoneos/*.app Payload/
           zip -r OffGrid.ipa Payload

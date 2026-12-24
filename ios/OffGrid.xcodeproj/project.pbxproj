@@ -404,6 +404,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = OffGrid;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "OffGrid lit ton sommeil pour afficher ta dernière nuit.";
 				CODE_SIGN_ENTITLEMENTS = OffGrid.entitlements;
+				INFOPLIST_FILE = "OffGrid-Info.plist";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -440,6 +441,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = OffGrid;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "OffGrid lit ton sommeil pour afficher ta dernière nuit.";
 				CODE_SIGN_ENTITLEMENTS = OffGrid.entitlements;
+				INFOPLIST_FILE = "OffGrid-Info.plist";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

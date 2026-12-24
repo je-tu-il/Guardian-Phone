@@ -2,3 +2,5 @@ Application iPhone (iOS). La version Samsung (Android) reste à faire : Android 
 
 [FAIT 2026-12-23] Fausses données supprimées. Temps réel par Raccourcis, page d'arrêt, sommeil, partenaire par code, blocage natif prêt pour un compte développeur payant.
 [À VÉRIFIER SUR IPHONE] Les deux automatisations, la page d'arrêt sous iOS 26, la lecture de Santé.
+
+[FAIT 2026-12-24] Une seule automatisation (action fournie par app), partenaire synchronisé par lien ou inconnu, nuit notée à la main si Santé est refusée.

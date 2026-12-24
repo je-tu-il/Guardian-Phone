@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 /// Calculs purs, testés dans OffGridTests. Aucune donnée n'est inventée :
@@ -33,6 +32,18 @@ nonisolated struct UsageLog: Codable, Equatable, Sendable {
         // En passant d'une app suivie à une autre, la fermeture peut arriver juste après l'ouverture.
         if let start = openedAt, now.timeIntervalSince(start) < 1.5 { return }
         finish(at: now)
+    }
+
+    /// Une seule automatisation prévient à l'ouverture et à la fermeture, sans dire laquelle des deux.
+    /// Alterner suffit : passer d'une app suivie à une autre envoie deux signaux, quel que soit leur ordre.
+    /// Vrai si l'application vient de s'ouvrir.
+    mutating func toggle(at now: Date) -> Bool {
+        if let start = openedAt, now.timeIntervalSince(start) <= Self.longestSession {
+            finish(at: now)
+            return false
+        }
+        open(at: now)
+        return true
     }
 
     private mutating func finish(at now: Date) {
@@ -75,23 +86,6 @@ nonisolated enum Sleep {
             end = interval.end
         }
         return total
-    }
-}
-
-nonisolated enum PartnerCode {
-    private static let letters = Array("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
-
-    static func newKey() -> String { String((0..<8).map { _ in letters.randomElement() ?? "A" }) }
-    static func newRequest() -> String { String(Int.random(in: 1000...9999)) }
-    static func clean(_ key: String) -> String { key.uppercased().filter { letters.contains($0) } }
-
-    /// Réponse à six chiffres que seul un téléphone connaissant la clé peut calculer.
-    static func answer(key: String, request: String) -> String {
-        let secret = SymmetricKey(data: Data(clean(key).utf8))
-        let bytes = HMAC<SHA256>.authenticationCode(for: Data(request.utf8), using: secret)
-        let number = bytes.prefix(4).reduce(UInt32(0)) { $0 << 8 | UInt32($1) } % 1_000_000
-        let digits = String(number)
-        return String(repeating: "0", count: 6 - digits.count) + digits
     }
 }
 

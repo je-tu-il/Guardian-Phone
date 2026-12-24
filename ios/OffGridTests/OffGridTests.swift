@@ -54,11 +54,48 @@ struct OffGridTests {
         #expect(Sleep.duration([phone, inside, watch]) == 6 * 3600)
     }
 
-    @Test func partnerAnswerNeedsTheRightKey() {
-        let answer = PartnerCode.answer(key: "ABCD2345", request: "4821")
-        #expect(answer.count == 6)
-        #expect(answer == PartnerCode.answer(key: "abcd 2345", request: "4821"))
-        #expect(answer != PartnerCode.answer(key: "ABCD2346", request: "4821"))
+    @Test func oneSignalForOpeningAndClosing() {
+        var log = UsageLog()
+        #expect(log.toggle(at: date(23, 10)))
+        #expect(!log.toggle(at: date(23, 10, 10)))
+        #expect(log.used(on: date(23, 12), now: date(23, 12), calendar: calendar) == 600)
+        // Passer d'une app suivie à l'autre : deux signaux, le compte continue.
+        #expect(log.toggle(at: date(23, 11)))
+        #expect(!log.toggle(at: date(23, 11, 5)))
+        #expect(log.toggle(at: date(23, 11, 5).addingTimeInterval(0.2)))
+        #expect(log.openedAt != nil)
+        // Fermeture perdue depuis la veille : le signal suivant est une ouverture.
+        #expect(log.toggle(at: date(24, 9)))
+    }
+
+    @Test func invitationIsFoundInsideAMessage() throws {
+        let pact = Pact.new()
+        #expect(pact.secret.count == 22)
+        #expect(Pact.read("Rejoins-moi sur OffGrid : \(pact.link) !") == pact)
+        #expect(Pact.read("offgrid://rejoindre#\(pact.secret)") == pact)
+        #expect(Pact.read("https://exemple.fr/#\(pact.secret)") == nil)
+        #expect(Pact.read("Salut !") == nil)
+    }
+
+    @Test func onlyThePartnerReadsTheNotes() throws {
+        let pact = Pact.new(), note = Note(kind: .ask, from: "a", id: "42", used: 61, allowed: 60)
+        let text = try #require(pact.seal(note))
+        #expect(pact.open(text) == note)
+        #expect(Pact.new().open(text) == nil)
+        #expect(pact.topic != Pact.new().topic)
+    }
+
+    @Test func twoStrangersFindTheSameSecret() throws {
+        let one = Search(), two = Search()
+        let left = try #require(one.pact(with: two.offer))
+        #expect(left == two.pact(with: one.offer))
+        #expect(left.secret.count == 22)
+        #expect(one.pact(with: "n'importe quoi") == nil)
+    }
+
+    @Test func relayAnswersAreRead() {
+        let text = "{\"id\":\"x\",\"time\":1,\"event\":\"open\"}\n{\"id\":\"y\",\"time\":2,\"event\":\"message\",\"message\":\"abc\"}\n"
+        #expect(Relay.parse(Data(text.utf8)).map(\.id) == ["y"])
     }
 
     @Test func readableDurations() {

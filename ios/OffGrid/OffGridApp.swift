@@ -11,9 +11,12 @@ struct OffGridApp: App {
                 .environment(store)
                 .onChange(of: phase, initial: true) { _, now in
                     guard now == .active else { return }
+                    store.settle()
                     store.applyShield()
                     Task { await store.readSleep() }
+                    Task { await store.sync() }
                 }
+                .onOpenURL { store.receive($0.absoluteString) }
         }
     }
 }

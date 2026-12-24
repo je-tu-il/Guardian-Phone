@@ -4,8 +4,6 @@ import SwiftUI
 /// La page qui s'affiche quand on ouvre une app suivie sans temps restant.
 struct StopView: View {
     @Environment(Store.self) private var store
-    @State private var answer = ""
-    @State private var wrong = false
     @State private var wait = 30
 
     var body: some View {
@@ -16,7 +14,7 @@ struct StopView: View {
                 Text("C'est fini pour aujourd'hui.").font(.system(size: 44, weight: .bold))
                 Text("Tu as passé \(Clock.text(store.log.used(on: .now, now: .now))) sur tes applis. Ton temps revient à minuit.").font(.title3)
                 Spacer()
-                if store.partnerKey.isEmpty { alone } else { withPartner }
+                if store.pact == nil { alone } else { withPartner }
                 Button("Fermer") { store.showStop = false }
                     .frame(maxWidth: .infinity, minHeight: 48)
             }
@@ -40,24 +38,20 @@ struct StopView: View {
     }
 
     @ViewBuilder private var withPartner: some View {
-        if let request = store.request {
-            ShareLink(item: "Tu m'accordes 15 minutes de plus ? Dans OffGrid, ouvre Partenaire et tape \(request).") {
-                Text("Envoyer ma demande")
-            }
-            .buttonStyle(MainButton())
-            TextField("Réponse à 6 chiffres", text: $answer)
-                .keyboardType(.numberPad)
-                .font(.title2.monospacedDigit())
-                .padding(14)
-                .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
-                .onChange(of: answer) { _, value in
-                    let digits = value.filter(\.isNumber)
-                    wrong = digits.count >= 6 && !store.accept(digits)
+        if store.request != nil {
+            HStack(spacing: 12) { ProgressView().tint(.white); Text("Demande envoyée. Le temps s'ajoute dès que ton partenaire accepte.") }
+                .task {
+                    while !Task.isCancelled, store.request != nil {
+                        await store.sync()
+                        try? await Task.sleep(for: .seconds(8))
+                    }
                 }
-            if wrong { Text("Ce code ne correspond pas. Redemande-le à ton partenaire.") }
+            ShareLink("Le prévenir par message", item: "Je t'ai demandé 15 minutes sur OffGrid, tu peux regarder ?").labelStyle(.titleOnly)
+                .frame(maxWidth: .infinity, minHeight: 48)
         } else {
-            Button("Demander 15 minutes à mon partenaire") { store.askForMore() }.buttonStyle(MainButton())
+            Button("Demander 15 minutes à mon partenaire") { Task { await store.askForMore() } }.buttonStyle(MainButton())
         }
+        if let problem = store.partnerProblem { Text(problem) }
     }
 }
 
@@ -66,45 +60,13 @@ struct SetupView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
 
-    var body: some View {
-        NavigationStack {
-            List {
-                Section("1. Quand j'ouvre une appli") {
-                    Text("Dans Raccourcis, onglet Automatisation, touche + puis App.")
-                    Text("Choisis tes applis à limiter. Garde seulement « Est ouverte » et coche « Exécuter immédiatement ».")
-                    Text("Ajoute l'action OffGrid « App ouverte ».")
-                }
-                Section("2. Quand je la ferme") {
-                    Text("Refais la même chose avec « Est fermée » et l'action OffGrid « App fermée ».")
-                }
-                Section {
-                    Button("Ouvrir Raccourcis") {
-                        Task {
-                            await store.allowNotifications()
-                            if let url = URL(string: "shortcuts://") { openURL(url) }
-                        }
-                    }
-                } footer: {
-                    Text(store.log.hasMeasures ? "C'est bon, OffGrid reçoit tes ouvertures." : "Ouvre ensuite une des applis choisies : la mesure démarre toute seule.")
-                }
-            }
-            .navigationTitle("Mesurer mes applis")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() } } }
+    private func step(_ number: Int, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 14) {
+            Text("\(number)").font(.title2.weight(.bold)).foregroundStyle(Color(hex: 0xC4561F))
+            Text(text)
         }
-    }
-}
-
-struct PartnerView: View {
-    @Environment(Store.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    @State private var request = ""
-
-    private var recap: String {
-        let days = (0..<7).compactMap { Calendar.current.date(byAdding: .day, value: -$0, to: .now) }
-        let total = days.reduce(0) { $0 + store.log.used(on: $1, now: .now) }
-        let sleep = store.sleep.map { " Dernière nuit : \(Clock.text($0))." } ?? ""
-        return "Mes 7 derniers jours sur OffGrid : \(Clock.text(total)) d'applis, \(Clock.text(store.log.used(on: .now, now: .now))) aujourd'hui.\(sleep)"
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
     }
 
     var body: some View {
@@ -112,37 +74,26 @@ struct PartnerView: View {
         NavigationStack {
             List {
                 Section {
-                    HStack {
-                        Text(store.myKey).font(.title2.monospaced().weight(.bold)).textSelection(.enabled)
-                        Spacer()
-                        ShareLink("Envoyer", item: "Ma clé OffGrid : \(store.myKey)").labelStyle(.titleOnly)
-                    }
-                } header: { Text("Ma clé") } footer: {
-                    Text("Envoie-la à la personne qui pourra t'accorder du temps.")
+                    Stepper("Limite : \(Clock.text(TimeInterval(store.log.quotaMinutes * 60))) par jour", value: $store.log.quotaMinutes, in: 10...480, step: 10)
                 }
-                Section("Sa clé") {
-                    TextField("8 caractères", text: $store.partnerKey)
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                        .font(.title3.monospaced())
-                }
-                if PartnerCode.clean(store.partnerKey).count == 8 {
-                    Section {
-                        TextField("Code reçu, 4 chiffres", text: $request).keyboardType(.numberPad)
-                        if request.filter(\.isNumber).count == 4 {
-                            Text(PartnerCode.answer(key: store.partnerKey, request: request.filter(\.isNumber)))
-                                .font(.largeTitle.monospacedDigit().weight(.bold))
-                                .textSelection(.enabled)
+                Section {
+                    step(1, "Touche App et choisis tes applis")
+                    step(2, "Coche « Est ouverte », « Est fermée » et « Exécuter immédiatement »")
+                    step(3, "Cherche OffGrid, touche « Compter mon temps »")
+                    Button("Ouvrir Raccourcis") {
+                        Task {
+                            await store.allowNotifications()
+                            if let url = URL(string: "shortcuts://create-automation") { openURL(url) }
                         }
-                    } header: { Text("Lui accorder 15 minutes") } footer: {
-                        Text("Envoie la réponse à 6 chiffres seulement si tu es d'accord.")
                     }
+                    .buttonStyle(MainButton())
+                    .listRowSeparator(.hidden)
+                } header: { Text("Une automatisation, une seule fois") } footer: {
+                    Text(store.log.hasMeasures ? "C'est bon, OffGrid reçoit tes ouvertures." : "Si la page ne s'ouvre pas directement : onglet Automatisation, puis +. Ouvre ensuite une des applis choisies, la mesure démarre toute seule.")
                 }
-                if store.log.hasMeasures {
-                    Section { ShareLink("Envoyer mon bilan de la semaine", item: recap).labelStyle(.titleOnly) }
-                }
+                if store.pact == nil { PasteInvite() }
             }
-            .navigationTitle("Partenaire")
+            .navigationTitle("Mesurer mes applis")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() } } }
         }

@@ -1,6 +1,41 @@
 import AppIntents
 
 /// Actions proposées dans l'app Raccourcis. Les automatisations « App ouverte » et « App fermée » les lancent.
+/// Le raccourci déjà prêt : une seule automatisation suffit, à l'ouverture et à la fermeture.
+nonisolated struct CountTimeIntent: AppIntent {
+    static let title: LocalizedStringResource = "Compter mon temps"
+    static let description = IntentDescription("À lancer quand une app choisie s'ouvre ou se ferme. OffGrid fait le reste.")
+
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        if Store.shared.appToggled() {
+            if #available(iOS 26.0, *) {
+                try await continueInForeground(alwaysConfirm: false)
+            } else {
+                Store.shared.notifyStop()
+            }
+        } else {
+            await Store.shared.sync()
+        }
+        return .result()
+    }
+}
+
+/// Apparaît tout seul dans Raccourcis, dès l'installation.
+nonisolated struct OffGridShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(
+            intent: CountTimeIntent(),
+            phrases: ["Compter mon temps avec \(.applicationName)"],
+            shortTitle: "Compter mon temps",
+            systemImageName: "sun.horizon.fill"
+        )
+    }
+}
+
 nonisolated struct AppOpenedIntent: AppIntent {
     static let title: LocalizedStringResource = "App ouverte"
     static let description = IntentDescription("Compte le temps, et affiche OffGrid si ta limite est atteinte.")
