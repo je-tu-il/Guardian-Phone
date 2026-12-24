@@ -56,16 +56,22 @@ struct OffGridTests {
 
     @Test func oneSignalForOpeningAndClosing() {
         var log = UsageLog()
-        #expect(log.toggle(at: date(23, 10)))
-        #expect(!log.toggle(at: date(23, 10, 10)))
+        let opened = log.toggle(at: date(23, 10))
+        #expect(opened == true)
+        let closed = log.toggle(at: date(23, 10, 10))
+        #expect(closed == false)
         #expect(log.used(on: date(23, 12), now: date(23, 12), calendar: calendar) == 600)
         // Passer d'une app suivie à l'autre : deux signaux, le compte continue.
-        #expect(log.toggle(at: date(23, 11)))
-        #expect(!log.toggle(at: date(23, 11, 5)))
-        #expect(log.toggle(at: date(23, 11, 5).addingTimeInterval(0.2)))
+        let reopened = log.toggle(at: date(23, 11))
+        #expect(reopened == true)
+        let leftFirst = log.toggle(at: date(23, 11, 5))
+        #expect(leftFirst == false)
+        let enteredSecond = log.toggle(at: date(23, 11, 5).addingTimeInterval(0.2))
+        #expect(enteredSecond == true)
         #expect(log.openedAt != nil)
         // Fermeture perdue depuis la veille : le signal suivant est une ouverture.
-        #expect(log.toggle(at: date(24, 9)))
+        let nextDay = log.toggle(at: date(24, 9))
+        #expect(nextDay == true)
     }
 
     @Test func invitationIsFoundInsideAMessage() throws {
