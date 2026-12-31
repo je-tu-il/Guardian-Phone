@@ -44,7 +44,7 @@ jobs:
 
       - name: 📦 Package into IPA
         run: |
-          # Signature locale : les outils d'installation qui savent garder Santé trouvent le droit dans l'app.
+          cp -f ios/PrivacyInfo.xcprivacy build_output/Build/Products/Release-iphoneos/OffGrid.app/PrivacyInfo.xcprivacy
           codesign --force --sign - --entitlements ios/OffGrid.entitlements build_output/Build/Products/Release-iphoneos/OffGrid.app
           /usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes:0:CFBundleURLSchemes:0" build_output/Build/Products/Release-iphoneos/OffGrid.app/Info.plist
           mkdir -p Payload
@@ -63,7 +63,7 @@ jobs:
           if [ "${{ github.ref_type }}" = "tag" ]; then
             echo "tag=${{ github.ref_name }}" >> $GITHUB_OUTPUT
           else
-            echo "tag=v1.0.0" >> $GITHUB_OUTPUT
+            echo "tag=v1.1.0" >> $GITHUB_OUTPUT
           fi
 
       - name: 🚀 Publish GitHub Release

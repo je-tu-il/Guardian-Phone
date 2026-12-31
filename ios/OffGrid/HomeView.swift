@@ -61,7 +61,7 @@ struct HomeView: View {
                 Divider()
             }
             if let sleep = store.sleep {
-                Row(title: "Sommeil", value: Clock.text(sleep))
+                Button { sheet = .night } label: { Row(title: "Sommeil", value: Clock.text(sleep)) }
             } else {
                 Button { Task { if !(await store.connectHealth()) { sheet = .night } } } label: { Row(title: "Sommeil", value: "Ajouter") }
             }

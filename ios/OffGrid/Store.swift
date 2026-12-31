@@ -1,7 +1,9 @@
+#if OFFGRID_FAMILY_CONTROLS
 import FamilyControls
+import ManagedSettings
+#endif
 import Foundation
 import HealthKit
-import ManagedSettings
 import Observation
 import UserNotifications
 
@@ -21,7 +23,9 @@ final class Store {
     var bedtime: Date? { didSet { save(bedtime, "bedtime") } }
     var lastNight: Session? { didSet { save(lastNight, "lastNight") } }
     var healthAsked: Bool { didSet { save(healthAsked, "healthAsked") } }
+    #if OFFGRID_FAMILY_CONTROLS
     var blocked: FamilyActivitySelection { didSet { save(blocked, "blocked"); applyShield() } }
+    #endif
 
     var showStop = false
     var healthSleep: TimeInterval?
@@ -52,7 +56,9 @@ final class Store {
         bedtime = Self.load("bedtime")
         lastNight = Self.load("lastNight")
         healthAsked = Self.load("healthAsked") ?? false
+        #if OFFGRID_FAMILY_CONTROLS
         blocked = Self.load("blocked") ?? FamilyActivitySelection()
+        #endif
         save(me, "me")
     }
 
@@ -273,7 +279,7 @@ final class Store {
             await readSleep()
             return healthSleep != nil
         } catch {
-            // Droit HealthKit absent : AltStore et SideStore ne le demandent pas en signant.
+            // Autorisation Apple Santé indisponible ou non accordée.
             healthBlocked = true
             return false
         }
@@ -296,8 +302,9 @@ final class Store {
         healthSleep = total > 0 ? total : nil
     }
 
-    // MARK: Blocage par Apple (compte développeur payant et accord d'Apple nécessaires)
+    // MARK: Blocage Temps d'écran (FamilyControls, activé lorsque l'entitlement est présent)
 
+    #if OFFGRID_FAMILY_CONTROLS
     var hasBlockedApps: Bool { !blocked.applicationTokens.isEmpty || !blocked.categoryTokens.isEmpty }
 
     func authorizeBlocking() async -> Bool {
@@ -305,7 +312,7 @@ final class Store {
             try await AuthorizationCenter.shared.requestAuthorization(for: .individual)
             return true
         } catch {
-            message = "Apple ne permet pas le blocage complet avec cette installation. La page d'arrêt, elle, fonctionne."
+            message = "Le blocage Temps d'écran n'est pas autorisé sur cet appareil. La page d'arrêt via Raccourcis reste active."
             return false
         }
     }
@@ -317,4 +324,9 @@ final class Store {
         settings.shield.applications = stop && !blocked.applicationTokens.isEmpty ? blocked.applicationTokens : nil
         settings.shield.applicationCategories = stop && !blocked.categoryTokens.isEmpty ? .specific(blocked.categoryTokens) : nil
     }
+    #else
+    var hasBlockedApps: Bool { false }
+
+    func applyShield() {}
+    #endif
 }

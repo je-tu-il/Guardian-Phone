@@ -120,10 +120,19 @@ struct NightView: View {
                     DatePicker("Levé", selection: $end)
                 } footer: {
                     Text(store.healthBlocked
-                         ? "Ton outil d'installation a retiré l'accès à Santé. Note ta nuit ici en attendant."
-                         : "Santé n'a pas donné de nuit. Autorise OffGrid dans Santé, ou note-la ici.")
+                         ? "L'accès à Apple Santé n'est pas autorisé pour le moment. Tu peux l'activer dans Réglages > Santé ou noter ta nuit ci-dessus."
+                         : "Aucune nuit récente n'a été trouvée dans Apple Santé. Autorise OffGrid dans Santé, ou note ta nuit ci-dessus.")
                 }
                 if end > start { Section { Row(title: "Nuit", value: Clock.text(end.timeIntervalSince(start))) } }
+                Section("Sommeil & Temps d'écran") {
+                    SleepScreenInsightView(
+                        sleepSeconds: end > start ? end.timeIntervalSince(start) : store.sleep,
+                        screenSeconds: store.log.used(on: .now, now: .now),
+                        allowedSeconds: store.log.allowed(on: .now),
+                        hasScreenMeasures: store.log.hasMeasures,
+                        isEnglish: false
+                    )
+                }
             }
             .navigationTitle("Ma nuit")
             .navigationBarTitleDisplayMode(.inline)
